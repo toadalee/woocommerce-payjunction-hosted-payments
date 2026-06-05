@@ -2,7 +2,7 @@
 /*
 Plugin Name: PayJunction Hosted Payments Gateway Module for WooCommerce
 Description: Credit Card Processing Module for WooCommerce using the PayJunction Hosted Payments service
-Version: 1.0.12
+Version: 1.0.13
 Plugin URI: https://support.payjunction.com/hc/en-us/articles/211732807-WooCommerce
 Author: Matthew E. Cooper
 Author URI: https://www.payjunction.com
@@ -40,7 +40,7 @@ function payjunction_hp_init() {
         public $order_button_text = 'Make Payment';
 
         /** Plugin version */
-        public const VERSION = '1.0.12';
+        public const VERSION = '1.0.13';
 
         /** Internal meta keys / constants */
         private const PJ_TESTMODE_META_KEY = '_pj_hp_test_mode';
