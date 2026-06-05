@@ -1,0 +1,21 @@
+.DS_Store
+Thumbs.db
+
+# Local/editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build/package outputs
+*.zip
+*.tar.gz
+
+# Logs and environment files
+*.log
+.env
+.env.*
+
+# Dependencies if future tooling is added
+node_modules/
+vendor/

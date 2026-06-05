@@ -1,189 +1,217 @@
 <?php
+/**
+ * PayJunction REST client wrapper
+ *
+ * Minimal dependency on WP functions. Uses wp_safe_remote_get/post and standard WP error handling.
+ */
 
-class PayJunction_REST {
-    
+defined( 'ABSPATH' ) || exit;
+
+class PayJunction_REST
+{
     const PJ_LIVE_APP_KEY = '3028e3b4-08f8-4f68-8393-570d382e2a24';
     const PJ_LABS_APP_KEY = 'a8856bf2-e44b-47dc-8577-4ff74dc9e7af';
-    
+
     const PJ_LIVE_DOMAIN = 'https://api.payjunction.com';
     const PJ_LABS_DOMAIN = 'https://api.payjunctionlabs.com';
-    
+
     const PJ_GET = 'GET';
     const PJ_POST = 'POST';
-    
+
     const CAPTURE_POSTURE = 'CAPTURE';
-    
-    public function __construct( $apilogin, $apipassword, $testmode = false, $debugging = false ) {
-        require_once( dirname( __FILE__ ) . '/wc-payjunction-hosted-payments-tools.php' );
-        $this->apilogin     = $apilogin;
-        $this->apipassword  = $apipassword;
-        $this->testmode     = $testmode;
-        $this->app_key      = $this->testmode ? self::PJ_LABS_APP_KEY : self::PJ_LIVE_APP_KEY;
-        $this->base_url     = $this->testmode ? self::PJ_LABS_DOMAIN : self::PJ_LIVE_DOMAIN;
-        $this->attempts     = 0;
-        $this->version      = class_exists( 'WC_PayJunction_HP::VERSION' ) ? WC_PayJunction_HP::VERSION : 'unknown';
-        $this->debugging    = $debugging;
+
+    /** @var string */
+    private $apilogin;
+
+    /** @var string */
+    private $apipassword;
+
+    /** @var bool */
+    private $testmode;
+
+    /** @var bool */
+    private $debugging;
+
+    /** @var string */
+    private $app_key;
+
+    /** @var string */
+    private $base_url;
+
+    /** @var string */
+    private $version;
+
+    public function __construct( string $apilogin, string $apipassword, bool $testmode = false, bool $debugging = false )
+    {
+        require_once __DIR__ . '/wc-payjunction-hosted-payments-tools.php';
+
+        $this->apilogin = $apilogin;
+        $this->apipassword = $apipassword;
+        $this->testmode = $testmode;
+        $this->debugging = $debugging;
+
+        $this->app_key = $this->testmode ? self::PJ_LABS_APP_KEY : self::PJ_LIVE_APP_KEY;
+        $this->base_url = $this->testmode ? self::PJ_LABS_DOMAIN : self::PJ_LIVE_DOMAIN;
+        $this->version = defined( 'WC_PayJunction_HP::VERSION' ) ? WC_PayJunction_HP::VERSION : 'unknown';
     }
-    
-    function get_transaction_details( $transaction_id ) {
-        $url            = $this->get_api_url( $transaction_id );
-        $args           = $this->get_args_for_api_request();
-        $full_response  = wp_safe_remote_get( $url, $args );
-        $this->handle_rate_limiting( $full_response, self::PJ_GET, $url, $args );
-        self::throw_exception_on_error( $full_response, null );
-        return json_decode( wp_remote_retrieve_body( $full_response ) );
-    }
-    
-    function handle_rate_limiting( &$full_response, $method, $url, $args ) {
-        
-        if ( self::get_http_status( $full_response ) === 429 && $this->attempts < 5 ) {
-            
-            PayJunction_Tools::log_error( 'Rate limiting detected, attempting to resend request' );
-            usleep( 100000 ); // 100 miliseconds
-            $this->attempts++;
-            
-            if ( $method === self::PJ_GET ) {
-                
-                $full_response = wp_safe_remote_get( $url, $args );
-                $this->handle_rate_limiting( $full_response, $method, $url, $args );
-                
-            } elseif ( $method === self::PJ_POST ) {
-                
-                $full_response = wp_safe_remote_post( $url, $args );
-                $this->handle_rate_limiting( $full_response, $method, $url, $args );
-                
-            } else {
-                throw new ErrorException( "Unimplemented method: $method" );
-            }
-            
-        } elseif ( self::get_http_status( $full_response ) === 429 && $this->attempts >= 5 ) {
-            throw new ErrorException( "Could not resolve rate limiting after 5 attempts." . wp_remote_retrieve_body( $full_response ) );
+
+    /**
+     * Get a transaction's details. Returns stdClass (decoded JSON) or throws on HTTP/WP error.
+     *
+     * @throws RuntimeException
+     */
+    public function get_transaction_details( string $transaction_id )
+    {
+        $url  = $this->get_api_url( $transaction_id );
+        $args = $this->get_args_for_api_request();
+
+        $response = $this->request_with_rate_limit( self::PJ_GET, $url, $args );
+        $this->throw_exception_on_error( $response );
+
+        $body = wp_remote_retrieve_body( $response );
+        $decoded = json_decode( $body );
+
+        if ( $this->debugging ) {
+            PayJunction_Tools::log_debug( "get_transaction_details response for {$transaction_id}: " . substr( $body, 0, 200 ) );
         }
-        
-        $this->attempts = 0;
-        return $full_response;
+
+        return $decoded;
     }
-    
-    static function get_http_status( $full_response ) {
-        return wp_remote_retrieve_response_code( $full_response );
-    }
-    
-    function refund_transaction( $transaction_id, $amount, $notes ) {
-        
+
+    /**
+     * Refund a transaction via PayJunction API.
+     * Returns response body object on success or WP_Error on failure.
+     */
+    public function refund_transaction( string $transaction_id, float $amount, string $notes )
+    {
         try {
-            $url            = $this->get_api_url();
-            $args           = $this->get_args_for_api_request();
-            $args['body']   = self::get_refund_options( $transaction_id, $amount, $notes );
-            $full_response  = wp_safe_remote_post( $url, $args );
-            
-            $this->handle_rate_limiting( $full_response, self::PJ_POST, $url, $args );
-            self::throw_exception_on_error( $full_response );
-            
-            return self::is_captured_refund( $full_response );
-        
-        } catch (Exception $ex) {
-            
-            PayJunction_Tools::log_error( "Refund failed: " . $ex->getMessage() );
-            return new WP_Error( 'error', 'Refund failed: ' . $ex->getMessage() );
-            
-        } 
-    }
-    
-    static function is_captured_refund( $full_response ) {
-        
-        $body = json_decode( wp_remote_retrieve_body( $full_response ) );
-        
-        if ( $body->status === self::CAPTURE_POSTURE ) {
-            return $body;
-        } else {
-            return new WP_Error( 'error', "Refund was not captured, posture is " . $body->status . ", message is " . $body->response->message );
+            $url  = $this->get_api_url();
+            $args = $this->get_args_for_api_request();
+            $args['body'] = self::get_refund_options( $transaction_id, $amount, $notes );
+
+            $response = $this->request_with_rate_limit( self::PJ_POST, $url, $args );
+            $this->throw_exception_on_error( $response );
+
+            return $this->is_captured_refund( $response );
+        } catch ( Throwable $e ) {
+            PayJunction_Tools::log_error( 'Refund failed: ' . $e->getMessage() );
+            return new WP_Error( 'error', 'Refund failed: ' . $e->getMessage() );
         }
-        
     }
-    
-    function get_headers_for_api_request() {
-        
-        $headers                            = array();
-        $headers[ 'X-PJ-Application-Key' ]  = $this->app_key;
-        $headers[ 'Authorization' ]         = $this->get_basic_authorization();
-        $headers[ 'User-Agent' ]            = 'WC-PJ-HP ' . $this->version;
-        
-        return $headers;
-        
+
+    /**
+     * Centralized request loop with simple 429/backoff handling.
+     *
+     * @throws RuntimeException when retries exhausted
+     */
+    private function request_with_rate_limit( string $method, string $url, array $args )
+    {
+        $attempts = 0;
+
+        while ( true ) {
+            $response = ( $method === self::PJ_GET ) ? wp_safe_remote_get( $url, $args ) : wp_safe_remote_post( $url, $args );
+
+            $status = wp_remote_retrieve_response_code( $response );
+
+            if ( $status !== 429 ) {
+                return $response;
+            }
+
+            $attempts++;
+            if ( $attempts >= 5 ) {
+                $body = wp_remote_retrieve_body( $response );
+                throw new RuntimeException( "Could not resolve rate limiting after 5 attempts. Last response: {$body}" );
+            }
+
+            PayJunction_Tools::log_error( 'Rate limiting detected, retrying (' . $attempts . ')' );
+            usleep( 100000 ); // 100ms backoff then retry
+        }
     }
-    
-    function get_basic_authorization() {
-        $encoded = base64_encode( $this->apilogin . ':' . $this->apipassword );
-        return 'Basic ' . $encoded;
+
+    /**
+     * Build headers for API requests.
+     */
+    private function get_headers_for_api_request(): array
+    {
+        return [
+            'X-PJ-Application-Key' => $this->app_key,
+            'Authorization'        => $this->get_basic_authorization(),
+            'User-Agent'           => 'WC-PJ-HP ' . $this->version,
+            'Accept'               => 'application/json',
+        ];
     }
-    
-    static function get_refund_options( $transaction_id, $amount, $notes ) {
-        
-        $amounts_array  = self::get_refund_amounts_array( $amount );
-        $refund_options = array( 'action' => 'REFUND', 'transactionId' => $transaction_id );
-        
-        if ( ! empty($notes) )
+
+    private function get_basic_authorization(): string
+    {
+        return 'Basic ' . base64_encode( $this->apilogin . ':' . $this->apipassword );
+    }
+
+    private static function get_refund_options( string $transaction_id, float $amount, string $notes ): array
+    {
+        $refund_options = [
+            'action' => 'REFUND',
+            'transactionId' => $transaction_id,
+        ];
+
+        if ( $notes !== '' ) {
             $refund_options['note'] = $notes;
-        
-        return array_merge($amounts_array, $refund_options);
-        
-    }
-    
-    static function get_refund_amounts_array( $amount = '' ) {
-        
-        $args_body = array();
-        
-        if ( ! empty( $amount ) ) {
-            $args_body['amountBase']        = $amount;
-            $args_body['amountTip']         = 0;
-            $args_body['amountTax']         = 0;
-            $args_body['amountSurcharge']   = 0;
-            $args_body['amountShipping']    = 0;
         }
-        
-        return $args_body;
+
+        return array_merge( self::get_refund_amounts_array( $amount ), $refund_options );
     }
-    
-    function get_args_for_api_request() {
-        return array( 'headers' => $this->get_headers_for_api_request() );
+
+    private static function get_refund_amounts_array( float $amount ): array
+    {
+        return [
+            'amountBase'     => $amount,
+            'amountTip'      => 0,
+            'amountTax'      => 0,
+            'amountSurcharge'=> 0,
+            'amountShipping' => 0,
+        ];
     }
-    
-    function get_api_url( $transaction_id = null ) {
-        return $this->base_url . '/transactions' . ( empty( $transaction_id ) ? '' : "/$transaction_id/" );
+
+    private function get_args_for_api_request(): array
+    {
+        return [ 'headers' => $this->get_headers_for_api_request() ];
     }
-    
-    static function throw_exception_on_error( $full_response, $order_id = null ) {
-        
-        if ( is_wp_error( $full_response ) )
-            self::log_wp_error_then_throw_exception( $full_response, $order_id );
-        
-        if ( self::is_http_error( $full_response ) )
-            self::log_http_error_then_throw_exception( $full_response, $order_id );
+
+    private function get_api_url( $transaction_id = null ): string
+    {
+        return rtrim( $this->base_url, '/' ) . '/transactions' . ( $transaction_id ? "/{$transaction_id}/" : '' );
     }
-    
-    static function is_http_error( $response ) {
-        $status = filter_var( wp_remote_retrieve_response_code( $response ), FILTER_VALIDATE_INT );
-        
-        return $status >= 400;
+
+    /**
+     * Inspect response and throw RuntimeException on WP_Error or HTTP status >= 400.
+     *
+     * @throws RuntimeException
+     */
+    private function throw_exception_on_error( $response )
+    {
+        if ( is_wp_error( $response ) ) {
+            throw new RuntimeException( 'WP_Error: ' . $response->get_error_message() );
+        }
+
+        $status = wp_remote_retrieve_response_code( $response );
+        if ( $status >= 400 ) {
+            $body = wp_remote_retrieve_body( $response );
+            throw new RuntimeException( "HTTP {$status}: {$body}" );
+        }
     }
-    
-    static function log_wp_error_then_throw_exception($error, $order_id = null) {
-        if ( $order_id )
-            PayJunction_Tools::log_error( "Error processing request for order id #$order_id" );
-        
-        PayJunction_Tools::log_error( $error->get_error_message() );
-        throw new ErrorException( "Process halted due to a WordPress error: " . $error->get_error_message() );
-    }
-    
-    static function log_http_error_then_throw_exception( $error, $order_id = null ) {
-        if ( $order_id )
-            PayJunction_Tools::log_error( "Error processing request for order id #$order_id" );
-        
-        $body = wp_remote_retrieve_body( $error );
-        
-        PayJunction_Tools::log_error( $body );
-        throw new ErrorException( "Process halted due to a HTTP error:" . $body );
+
+    /**
+     * Parse refund response; return object on success, WP_Error on failure.
+     */
+    private function is_captured_refund( $response )
+    {
+        $body = json_decode( wp_remote_retrieve_body( $response ) );
+
+        if ( isset( $body->status ) && $body->status === self::CAPTURE_POSTURE ) {
+            return $body;
+        }
+
+        $msg = $body->response->message ?? 'Unknown error';
+        $status = $body->status ?? 'unknown';
+        return new WP_Error( 'error', "Refund was not captured. posture={$status}, message={$msg}" );
     }
 }
-
-?>

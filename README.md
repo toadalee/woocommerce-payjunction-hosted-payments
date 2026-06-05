@@ -1,51 +1,49 @@
-# Description
-*This module allows the Woocommerce shopping cart (a plugin for WordPress) to accept payments using the PayJunction Hosted Payments service.*
-*This service redirects the user to a secure checkout page hosted by PayJunction for greater security and a reduction in PCI-DSS scope.*
-*This module is meant to replace the previous pjsupport/woocommerce_rest module using the API.*
+# PayJunction Hosted Payments Gateway for WooCommerce
 
-## Disclaimer:                                                                
-THERE IS NO WARRANTY FOR THE PROGRAM. THE COPYRIGHT HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY OF ANY KIND,  EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.      
-THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM IS WITH YOU. SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+WooCommerce payment gateway plugin for PayJunction Hosted Payments.
 
-## Author
-Matthew E. Cooper
+This version keeps compatibility with classic WooCommerce shortcode checkout and adds support for the WooCommerce Checkout block.
 
-# Setup 
-1. Download the __latest release__ as a __zip__ file
-1. On a working WordPress site with Woocommerce, __log into the administration interface__, e.g. https://<your_word_press_site_domain>/wp-admin
-1. In the WordPress admin, go to __Plugins > Add New__
-1. Click the __Upload Plugin__ button at the top left of this page
-1. __Select the zip file__ from step 1 and then click __Install Now__
-1. If the plugin installs without errors, continue by clicking the __Activate__ link
-1. Continue to _Testing/Development Settings_ or _Production Settings_ below for further instructions
+## Features
 
-## Testing/Development Settings
-1. Go to __Woocommerce > Settings__ from the wp admin menu
-1. Select the __Checkout__ tab 
-1. Just below the tabs at the top of the page click the __PayJunction Hosted Payments__ link
+- PayJunction Hosted Payments redirect flow.
+- Classic checkout shortcode support through the WooCommerce payment gateway API.
+- Checkout block support through WooCommerce Blocks payment method registration.
+- Sandbox/test mode support.
+- Refund support through the PayJunction REST API.
+- WooCommerce logging support with redaction for potentially sensitive callback fields.
 
-Make sure the following settings are enabled or filled in:
-* __Enable__
-* __Enable Test Mode__
-* _Optional_ Enable Debugging Mode
-* __SANDBOX Hosted Payments Shop Name__
-  * _Optional_ Replace the default shop name with a self-created shop for PayJunctionLabs.com
-* __SANDBOX API Login__
-  * _Optional_ Replace the default login with a self-created API login for PayJunctionLabs.com
-* __SANDBOX API Password__
-  * _Optional_ Replace the default password with a self-created API password for PayJunctionLabs.com
+## Installation
 
-## Production Settings
-1. Go to __Woocommerce > Settings__ from the wp admin menu
-1. Click the __Checkout__ tab 
-1. Just below the tabs at the top of the page click __PayJunction Hosted Payments__
+1. Download or zip this folder.
+2. In WordPress, go to `Plugins > Add New > Upload Plugin`.
+3. Upload the zip file and activate the plugin.
+4. Go to `WooCommerce > Settings > Payments`.
+5. Enable `PayJunction Hosted Payments`.
+6. Configure sandbox or production credentials.
 
-Make sure the folowing settings are enabled or filled in:
-* __Enable__
-* __UNCHECK Enable Test Mode__ if it is currently checked.
-* _Optional_ Enable Debugging Mode. This is only recommended for troubleshooting.
-* __Production Hosted Payments Shop Name__
-* __Production API Login__
-* __Production API Password__
+Use sandbox/test mode for all development and staging tests.
 
-Click __Save changes__ at the bottom of the page if any updates were made after following the steps above.
+## Testing Checklist
+
+Test on a staging WordPress site before using this plugin on a live store.
+
+1. Enable WooCommerce and this plugin.
+2. Configure PayJunction sandbox credentials.
+3. Create a classic checkout page with `[woocommerce_checkout]`.
+4. Create a block checkout page with the WooCommerce Checkout block.
+5. Confirm the PayJunction payment method appears on both checkout pages.
+6. Place a test order from the classic checkout page.
+7. Place a test order from the block checkout page.
+8. Confirm each order redirects to PayJunction Labs.
+9. Confirm the PayJunction callback returns to the WooCommerce order received page.
+10. Confirm the order is marked paid and stores the transaction ID.
+11. Test tax, shipping, coupon discounts, and the `Simple Amounts` setting.
+12. Test a refund from the WooCommerce order admin.
+13. Temporarily enable debug logging and confirm logs do not contain raw card/account data.
+
+## Security Notes
+
+- Do not commit API passwords, production credentials, or customer payment data.
+- Do not test live card processing from a development or staging site.
+- Keep production mode changes behind a deployment review.
