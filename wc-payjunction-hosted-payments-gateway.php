@@ -2,7 +2,7 @@
 /*
 Plugin Name: PayJunction Hosted Payments Gateway Module for WooCommerce
 Description: Credit Card Processing Module for WooCommerce using the PayJunction Hosted Payments service
-Version: 1.0.15
+Version: 1.0.16
 Plugin URI: https://support.payjunction.com/hc/en-us/articles/211732807-WooCommerce
 Author: Matthew E. Cooper
 Author URI: https://www.payjunction.com
@@ -40,7 +40,7 @@ function payjunction_hp_init() {
         public $order_button_text = 'Make Payment';
 
         /** Plugin version */
-        const VERSION = '1.0.15';
+        const VERSION = '1.0.16';
 
         /** Internal meta keys / constants */
         const PJ_TESTMODE_META_KEY = '_pj_hp_test_mode';
@@ -274,6 +274,7 @@ function payjunction_hp_init() {
                 }
 
                 $this->set_transaction_mode_on_order( $order );
+                $this->validate_shop_name();
                 $payment_link = $this->generate_hosted_payment_link( $order );
 
                 if ( $this->debugging ) {
@@ -352,9 +353,10 @@ function payjunction_hp_init() {
         private function generate_hosted_payment_link( WC_Order $order ): string {
             $order_id = $order->get_id();
             $base_url = $this->testmode ? 'payjunctionlabs' : 'payjunction';
+            $shop_name = $this->get_shop_name();
 
             $query_array_full = array_merge(
-                array( 'store' => $this->get_shop_name(), 'invoice' => "woocommerce #{$order_id}" ),
+                array( 'store' => $shop_name, 'invoice' => "woocommerce #{$order_id}" ),
                 $this->get_order_description_query_array( $order_id ),
                 $this->get_amounts_query_array( $order ),
                 self::get_billing_query_array( $order ),
@@ -363,11 +365,25 @@ function payjunction_hp_init() {
                 $this->get_relay_url()
             );
 
-            return add_query_arg( $query_array_full, 'https://www.' . $base_url . '.com/trinity/quickshop/add_to_cart_snap.action' );
+            return 'https://www.' . $base_url . '.com/trinity/quickshop/add_to_cart_snap.action?' . http_build_query( $query_array_full );
         }
 
         private function get_shop_name(): string {
-            return $this->testmode ? $this->sb_shopname : $this->shopname;
+            return trim( $this->testmode ? $this->sb_shopname : $this->shopname );
+        }
+
+        private function validate_shop_name() {
+            $shop_name = $this->get_shop_name();
+
+            if ( $shop_name === '' ) {
+                $mode = $this->testmode ? 'sandbox' : 'production';
+                throw new RuntimeException( "PayJunction {$mode} Hosted Payments Shop Name is not configured." );
+            }
+
+            if ( $this->debugging ) {
+                $mode = $this->testmode ? 'sandbox' : 'production';
+                PayJunction_Tools::log_debug( "Using PayJunction {$mode} Hosted Payments Shop Name: {$shop_name}" );
+            }
         }
 
         private function get_relay_url(): array {
