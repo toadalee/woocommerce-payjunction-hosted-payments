@@ -1,30 +1,54 @@
-<?php 
+<?php
+/**
+ * Logging utilities for PayJunction WooCommerce Gateway
+ */
 
-if ( ! defined( 'ABSPATH' )) {
-    exit;
-}
+defined( 'ABSPATH' ) || exit;
 
-class PayJunction_Tools {
+class PayJunction_Tools
+{
+    private const LOG_SOURCE = 'woocommerce-payjunction-hosted-payments';
 
-    const LOG_ERROR_TYPE = 'error';
-    const LOG_DEBUG_TYPE = 'debug';
-    
-    public static function log_message( $level, $message ) {
-        $context = array('source' => 'woocommerce-payjunction-hosted-payments');
+    /**
+     * Write message to WooCommerce logger.
+     */
+    public static function log_message( string $level, string $message ): void
+    {
+        if ( ! function_exists( 'wc_get_logger' ) ) {
+            error_log( '[PayJunction] ' . $message );
+            return;
+        }
+
         $logger = wc_get_logger();
-        $logger->log( $level, $message, $context);
+
+        $context = [
+            'source' => self::LOG_SOURCE,
+        ];
+
+        $logger->log( $level, $message, $context );
     }
-    
-    static function format_message_with_timestamp( $message ) {
-        return date( DATE_ISO8601 ) . ' :: ' . $message . "\n";
+
+    /**
+     * Debug-level log.
+     */
+    public static function log_debug( string $message ): void
+    {
+        self::log_message( 'debug', $message );
     }
-    
-    public static function log_debug( $message ) {
-        self::log_message('debug', $message);
+
+    /**
+     * Error-level log.
+     */
+    public static function log_error( string $message ): void
+    {
+        self::log_message( 'error', $message );
     }
-    
-    public static function log_error( $message ) {
-        self::log_message('error', $message);
+
+    /**
+     * Optional ISO8601 timestamp formatter.
+     */
+    public static function format_message_with_timestamp( string $message ): string
+    {
+        return gmdate( 'c' ) . ' :: ' . $message;
     }
 }
-?>
