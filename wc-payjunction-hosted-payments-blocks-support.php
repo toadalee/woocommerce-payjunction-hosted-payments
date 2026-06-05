@@ -8,17 +8,15 @@ defined( 'ABSPATH' ) || exit;
 final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType {
     protected $name = 'payjunction_hp_gateway';
 
-    private $settings = array();
-
     public function initialize() {
         $this->settings = get_option( 'woocommerce_payjunction_hp_gateway_settings', array() );
     }
 
-    public function is_active(): bool {
+    public function is_active() {
         return $this->get_setting( 'enabled', 'yes' ) === 'yes';
     }
 
-    public function get_payment_method_script_handles(): array {
+    public function get_payment_method_script_handles() {
         $handle = 'wc-payjunction-hp-blocks';
 
         wp_register_script(
@@ -32,11 +30,11 @@ final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blo
         return array( $handle );
     }
 
-    public function get_payment_method_script_handles_for_admin(): array {
+    public function get_payment_method_script_handles_for_admin() {
         return $this->get_payment_method_script_handles();
     }
 
-    public function get_payment_method_data(): array {
+    public function get_payment_method_data() {
         return array(
             'title'       => wp_strip_all_tags( $this->get_setting( 'title', 'Credit/Debit - Secure Checkout' ) ),
             'description' => wp_kses_post(
@@ -50,16 +48,12 @@ final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blo
         );
     }
 
-    public function get_supported_features(): array {
+    public function get_supported_features() {
         return array( 'products' );
     }
 
-    private function get_setting( string $key, $default = '' ) {
-        return $this->settings[ $key ] ?? $default;
-    }
-
-    private function get_plugin_version(): string {
-        return class_exists( 'WC_PayJunction_HP' ) ? WC_PayJunction_HP::VERSION : '1.0.14';
+    private function get_plugin_version() {
+        return class_exists( 'WC_PayJunction_HP' ) ? WC_PayJunction_HP::VERSION : '1.0.15';
     }
 }
 
