@@ -9,37 +9,37 @@ defined( 'ABSPATH' ) || exit;
 
 class PayJunction_REST
 {
-    private const PJ_LIVE_APP_KEY = '3028e3b4-08f8-4f68-8393-570d382e2a24';
-    private const PJ_LABS_APP_KEY = 'a8856bf2-e44b-47dc-8577-4ff74dc9e7af';
+    const PJ_LIVE_APP_KEY = '3028e3b4-08f8-4f68-8393-570d382e2a24';
+    const PJ_LABS_APP_KEY = 'a8856bf2-e44b-47dc-8577-4ff74dc9e7af';
 
-    private const PJ_LIVE_DOMAIN = 'https://api.payjunction.com';
-    private const PJ_LABS_DOMAIN = 'https://api.payjunctionlabs.com';
+    const PJ_LIVE_DOMAIN = 'https://api.payjunction.com';
+    const PJ_LABS_DOMAIN = 'https://api.payjunctionlabs.com';
 
-    private const PJ_GET = 'GET';
-    private const PJ_POST = 'POST';
+    const PJ_GET = 'GET';
+    const PJ_POST = 'POST';
 
-    private const CAPTURE_POSTURE = 'CAPTURE';
-
-    /** @var string */
-    private string $apilogin;
+    const CAPTURE_POSTURE = 'CAPTURE';
 
     /** @var string */
-    private string $apipassword;
+    private $apilogin;
+
+    /** @var string */
+    private $apipassword;
 
     /** @var bool */
-    private bool $testmode;
+    private $testmode;
 
     /** @var bool */
-    private bool $debugging;
+    private $debugging;
 
     /** @var string */
-    private string $app_key;
+    private $app_key;
 
     /** @var string */
-    private string $base_url;
+    private $base_url;
 
     /** @var string */
-    private string $version;
+    private $version;
 
     public function __construct( string $apilogin, string $apipassword, bool $testmode = false, bool $debugging = false )
     {
@@ -176,7 +176,7 @@ class PayJunction_REST
         return [ 'headers' => $this->get_headers_for_api_request() ];
     }
 
-    private function get_api_url( ?string $transaction_id = null ): string
+    private function get_api_url( $transaction_id = null ): string
     {
         return rtrim( $this->base_url, '/' ) . '/transactions' . ( $transaction_id ? "/{$transaction_id}/" : '' );
     }
@@ -186,7 +186,7 @@ class PayJunction_REST
      *
      * @throws RuntimeException
      */
-    private function throw_exception_on_error( $response ): void
+    private function throw_exception_on_error( $response )
     {
         if ( is_wp_error( $response ) ) {
             throw new RuntimeException( 'WP_Error: ' . $response->get_error_message() );

@@ -7,14 +7,14 @@ defined( 'ABSPATH' ) || exit;
 
 class WC_Gateway_PayJunction_Response
 {
-    private string $version;
-    private string $apilogin;
-    private string $apipassword;
-    private string $sandbox_apilogin;
-    private string $sandbox_apipassword;
-    private bool $pjlabs;
-    private string $customerror;
-    private bool $debugging;
+    private $version;
+    private $apilogin;
+    private $apipassword;
+    private $sandbox_apilogin;
+    private $sandbox_apipassword;
+    private $pjlabs;
+    private $customerror;
+    private $debugging;
 
     /**
      * Constructor.
@@ -47,7 +47,7 @@ class WC_Gateway_PayJunction_Response
      * Main callback entry point. Validates payload, verifies amount via API,
      * marks order paid and redirects to thank-you page.
      */
-    public function process_response(): void
+    public function process_response()
     {
         try {
             // Accept POST primarily, fallback to GET. Use wp_unslash to undo WP slashing.
@@ -95,7 +95,7 @@ class WC_Gateway_PayJunction_Response
      * @param string         $key
      * @return int|null
      */
-    private function extract_int( $payload, string $key ): ?int
+    private function extract_int( $payload, string $key )
     {
         if ( ! isset( $payload[ $key ] ) ) {
             return null;

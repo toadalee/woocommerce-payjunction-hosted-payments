@@ -7,12 +7,12 @@ defined( 'ABSPATH' ) || exit;
 
 class PayJunction_Tools
 {
-    private const LOG_SOURCE = 'woocommerce-payjunction-hosted-payments';
+    const LOG_SOURCE = 'woocommerce-payjunction-hosted-payments';
 
     /**
      * Write message to WooCommerce logger.
      */
-    public static function log_message( string $level, string $message ): void
+    public static function log_message( string $level, string $message )
     {
         if ( ! function_exists( 'wc_get_logger' ) ) {
             error_log( '[PayJunction] ' . $message );
@@ -31,7 +31,7 @@ class PayJunction_Tools
     /**
      * Debug-level log.
      */
-    public static function log_debug( string $message ): void
+    public static function log_debug( string $message )
     {
         self::log_message( 'debug', $message );
     }
@@ -39,7 +39,7 @@ class PayJunction_Tools
     /**
      * Error-level log.
      */
-    public static function log_error( string $message ): void
+    public static function log_error( string $message )
     {
         self::log_message( 'error', $message );
     }

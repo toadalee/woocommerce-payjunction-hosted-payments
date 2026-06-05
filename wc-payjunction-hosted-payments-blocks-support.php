@@ -8,9 +8,9 @@ defined( 'ABSPATH' ) || exit;
 final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType {
     protected $name = 'payjunction_hp_gateway';
 
-    private array $settings = array();
+    private $settings = array();
 
-    public function initialize(): void {
+    public function initialize() {
         $this->settings = get_option( 'woocommerce_payjunction_hp_gateway_settings', array() );
     }
 
@@ -59,13 +59,13 @@ final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blo
     }
 
     private function get_plugin_version(): string {
-        return class_exists( 'WC_PayJunction_HP' ) ? WC_PayJunction_HP::VERSION : '1.0.13';
+        return class_exists( 'WC_PayJunction_HP' ) ? WC_PayJunction_HP::VERSION : '1.0.14';
     }
 }
 
 add_action(
     'woocommerce_blocks_payment_method_type_registration',
-    static function ( \Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ): void {
+    static function ( $payment_method_registry ) {
         $payment_method_registry->register( new WC_PayJunction_HP_Blocks_Support() );
     }
 );

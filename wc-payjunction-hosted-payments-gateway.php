@@ -2,7 +2,7 @@
 /*
 Plugin Name: PayJunction Hosted Payments Gateway Module for WooCommerce
 Description: Credit Card Processing Module for WooCommerce using the PayJunction Hosted Payments service
-Version: 1.0.13
+Version: 1.0.14
 Plugin URI: https://support.payjunction.com/hc/en-us/articles/211732807-WooCommerce
 Author: Matthew E. Cooper
 Author URI: https://www.payjunction.com
@@ -40,38 +40,38 @@ function payjunction_hp_init() {
         public $order_button_text = 'Make Payment';
 
         /** Plugin version */
-        public const VERSION = '1.0.13';
+        const VERSION = '1.0.14';
 
         /** Internal meta keys / constants */
-        private const PJ_TESTMODE_META_KEY = '_pj_hp_test_mode';
-        private const PJ_TESTMODE_TRUE = 'labs';
-        private const PJ_TESTMODE_FALSE = 'prod';
+        const PJ_TESTMODE_META_KEY = '_pj_hp_test_mode';
+        const PJ_TESTMODE_TRUE = 'labs';
+        const PJ_TESTMODE_FALSE = 'prod';
 
         /** ===== Internal (typed & encapsulated) properties ===== */
-        public const GATEWAY_ID = 'payjunction_hp_gateway';
+        const GATEWAY_ID = 'payjunction_hp_gateway';
 
-        private string $slug = 'woocommerce-payjunction-hosted-payments';
-        private string $log_settings_key;
-        private bool $debugging = false;
+        private $slug = 'woocommerce-payjunction-hosted-payments';
+        private $log_settings_key;
+        private $debugging = false;
 
-        private string $shopname = '';
-        private string $sb_shopname = 'pj-qs-01';
+        private $shopname = '';
+        private $sb_shopname = 'pj-qs-01';
 
-        private string $pay_desc = 'Payment on Woocommerce order #%oi';
-        private string $customerror = 'There was an error with the payment process. Please contact us directly for assistance.';
+        private $pay_desc = 'Payment on Woocommerce order #%oi';
+        private $customerror = 'There was an error with the payment process. Please contact us directly for assistance.';
 
-        private string $apilogin = '';
-        private string $apipassword = '';
-        private string $sb_apilogin = 'pj-ql-01';
-        private string $sb_apipassword = 'pj-ql-01p';
+        private $apilogin = '';
+        private $apipassword = '';
+        private $sb_apilogin = 'pj-ql-01';
+        private $sb_apipassword = 'pj-ql-01p';
 
-        private bool $testmode = false;
-        private bool $simpleamounts = false;
+        private $testmode = false;
+        private $simpleamounts = false;
 
         public $view_transaction_url = '';
 
         /** Callback handler instance */
-        private WC_Gateway_PayJunction_Response $response_handler;
+        private $response_handler;
 
         public function __construct() {
             $this->id = self::GATEWAY_ID;
@@ -110,7 +110,7 @@ function payjunction_hp_init() {
         }
 
         /** Load settings safely (with defaults) */
-        private function load_settings_from_wc(): void {
+        private function load_settings_from_wc() {
             $get = function ( string $key, $default = '' ) {
                 return $this->get_option( $key, $default );
             };
@@ -339,7 +339,7 @@ function payjunction_hp_init() {
             }
         }
 
-        private function set_transaction_mode_on_order( WC_Order $order ): void {
+        private function set_transaction_mode_on_order( WC_Order $order ) {
             $mode = $this->testmode ? self::PJ_TESTMODE_TRUE : self::PJ_TESTMODE_FALSE;
             $order->update_meta_data( self::PJ_TESTMODE_META_KEY, $mode );
             $order->save_meta_data();
