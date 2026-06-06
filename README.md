@@ -9,6 +9,7 @@ This version keeps compatibility with classic WooCommerce shortcode checkout and
 - PayJunction Hosted Payments redirect flow.
 - Classic checkout shortcode support through the WooCommerce payment gateway API.
 - Checkout block support through WooCommerce Blocks payment method registration.
+- Declares WooCommerce High-Performance Order Storage (HPOS) compatibility.
 - Sandbox/test mode support.
 - Refund support through the PayJunction REST API.
 - WooCommerce logging support with redaction for potentially sensitive callback fields.
@@ -41,6 +42,13 @@ Test on a staging WordPress site before using this plugin on a live store.
 11. Test tax, shipping, coupon discounts, and the `Simple Amounts` setting.
 12. Test a refund from the WooCommerce order admin.
 13. Temporarily enable debug logging and confirm logs do not contain raw card/account data.
+14. With HPOS enabled, confirm checkout, callback completion, and refunds still work.
+
+## HPOS Compatibility
+
+This plugin declares compatibility with WooCommerce High-Performance Order Storage (HPOS), also known as custom order tables.
+
+The payment flow uses WooCommerce order APIs for order reads/writes and PayJunction transaction mode metadata.
 
 ## Security Notes
 

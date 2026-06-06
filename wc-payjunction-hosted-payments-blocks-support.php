@@ -53,7 +53,7 @@ final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blo
     }
 
     private function get_plugin_version() {
-        return class_exists( 'WC_PayJunction_HP' ) ? WC_PayJunction_HP::VERSION : '1.0.16';
+        return class_exists( 'WC_PayJunction_HP' ) ? WC_PayJunction_HP::VERSION : '1.0.18';
     }
 }
 
