@@ -9,6 +9,7 @@ This version keeps compatibility with classic WooCommerce shortcode checkout and
 - PayJunction Hosted Payments redirect flow.
 - Classic checkout shortcode support through the WooCommerce payment gateway API.
 - Checkout block support through WooCommerce Blocks payment method registration.
+- Explicit WooCommerce product-payment support metadata for compatibility with extensions that filter gateways by supported features.
 - Sandbox/test mode support.
 - Refund support through the PayJunction REST API.
 - WooCommerce logging support with redaction for potentially sensitive callback fields.
@@ -41,6 +42,14 @@ Test on a staging WordPress site before using this plugin on a live store.
 11. Test tax, shipping, coupon discounts, and the `Simple Amounts` setting.
 12. Test a refund from the WooCommerce order admin.
 13. Temporarily enable debug logging and confirm logs do not contain raw card/account data.
+
+## WooCommerce Bookings Notes
+
+This gateway supports one-time hosted checkout payments for bookable products that collect payment during checkout.
+
+WooCommerce Bookings can also create booking flows that require manual confirmation before payment. Those flows may use WooCommerce Bookings' own confirmation/payment handling and may not offer normal payment gateways until the booking is payable.
+
+This plugin does not currently support recurring payments, automatic subscription renewals, saved payment methods, or delayed authorization/capture workflows.
 
 ## Security Notes
 
