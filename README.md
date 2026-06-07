@@ -16,11 +16,15 @@ This version keeps compatibility with classic WooCommerce shortcode checkout and
 
 ## JavaScript Tokenization Beta Notes
 
-The `1.1.0-beta` branch adds admin-side PayJunction publishable key management for a future JavaScript Tokenization checkout mode.
+The `1.1.0-beta` branch adds PayJunction JavaScript Tokenization for classic shortcode checkout.
 
 The beta settings can list existing PayJunction publishable keys, save a selected key, or create and save a new key for sandbox or production.
 
-Hosted Payments redirect remains the active checkout flow in this beta. Tokenized checkout processing should be added and tested in a later beta before merchants use JavaScript Tokenization for live orders.
+Hosted Payments redirect remains the default checkout flow. JavaScript Tokenization can be selected in the payment gateway settings for classic shortcode checkout only.
+
+Checkout Blocks should continue using Hosted Payments redirect mode. JavaScript Tokenization is hidden from Checkout Blocks in this beta and should be added/tested in a later beta before merchants use tokenization with block checkout.
+
+Do not use JavaScript Tokenization for live orders until sandbox tokenization checkout, PayJunction capture, WooCommerce order completion, refunds, and error handling have been tested end to end.
 
 ## Installation
 

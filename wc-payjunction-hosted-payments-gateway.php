@@ -46,7 +46,7 @@ function payjunction_hp_init() {
         public $method_title = 'PayJunction Hosted Payments';
         public $method_description = 'Processes payments via the Hosted Payments service by PayJunction';
         public $has_fields = false;
-        public $supports = array( 'refunds' );
+        public $supports = array( 'products', 'refunds' );
         public $order_button_text = 'Make Payment';
 
         /** Plugin version */
@@ -77,6 +77,9 @@ function payjunction_hp_init() {
 
         private $testmode = false;
         private $simpleamounts = false;
+        private $payment_mode = 'hosted';
+        private $publishable_key = '';
+        private $sb_publishable_key = '';
 
         public $view_transaction_url = '';
 
@@ -93,6 +96,7 @@ function payjunction_hp_init() {
             $this->init_settings();
 
             $this->load_settings_from_wc();
+            $this->has_fields = $this->is_tokenization_mode();
 
             $this->view_transaction_url = $this->testmode
                 ? 'https://www.payjunctionlabs.com/trinity/vt#/transactions/%s/view'
@@ -118,6 +122,7 @@ function payjunction_hp_init() {
 
             add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
             add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_scripts' ) );
+            add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_checkout_scripts' ) );
         }
 
         /** Load settings safely (with defaults) */
@@ -146,6 +151,9 @@ function payjunction_hp_init() {
 
             $this->testmode       = $get( 'testmode', 'no' ) === 'yes';
             $this->simpleamounts  = $get( 'simpleamounts', 'no' ) === 'yes';
+            $this->payment_mode   = (string) $get( 'payment_mode', 'hosted' );
+            $this->publishable_key    = (string) $get( 'publishable_key', $this->publishable_key );
+            $this->sb_publishable_key = (string) $get( 'sb_publishable_key', $this->sb_publishable_key );
 
             $this->debugging      = $get( $this->log_settings_key, 'no' ) === 'yes';
         }
@@ -240,7 +248,17 @@ function payjunction_hp_init() {
                 'tokenization_title' => array(
                     'title'       => 'JavaScript Tokenization Beta',
                     'type'        => 'title',
-                    'description' => 'Optional setup for a future on-site tokenized checkout mode. Hosted Payments redirect remains the active payment flow in this beta build.',
+                    'description' => 'Optional on-site tokenized checkout mode for classic shortcode checkout. Checkout Blocks tokenization will be added in a later beta.',
+                ),
+                'payment_mode' => array(
+                    'title'       => 'Payment Mode',
+                    'description' => 'Use Hosted Payments Redirect for the existing redirect flow. Use JavaScript Tokenization only on staging until fully validated.',
+                    'type'        => 'select',
+                    'default'     => 'hosted',
+                    'options'     => array(
+                        'hosted'       => 'Hosted Payments Redirect',
+                        'tokenization' => 'JavaScript Tokenization (Classic Checkout Beta)',
+                    ),
                 ),
                 'sb_publishable_key' => array(
                     'title'       => 'SANDBOX Publishable Key',
@@ -284,6 +302,47 @@ function payjunction_hp_init() {
                 array(
                     'ajaxUrl' => admin_url( 'admin-ajax.php' ),
                     'nonce'   => wp_create_nonce( 'payjunction_hp_publishable_keys' ),
+                )
+            );
+        }
+
+        public function enqueue_checkout_scripts() {
+            if ( ! $this->is_tokenization_mode() || ! is_checkout() || is_order_received_page() ) {
+                return;
+            }
+
+            $publishable_key = $this->get_publishable_key();
+            if ( $publishable_key === '' ) {
+                return;
+            }
+
+            wp_enqueue_script(
+                'payjunction-js-sdk',
+                $this->get_payjunction_sdk_url(),
+                array(),
+                null,
+                true
+            );
+
+            $handle = 'wc-payjunction-hp-tokenized-checkout';
+            wp_enqueue_script(
+                $handle,
+                plugins_url( 'assets/js/tokenized-checkout.js', __FILE__ ),
+                array( 'jquery', 'payjunction-js-sdk' ),
+                self::VERSION,
+                true
+            );
+
+            wp_localize_script(
+                $handle,
+                'PayJunctionHPTokenized',
+                array(
+                    'gatewayId'      => $this->id,
+                    'publishableKey' => $publishable_key,
+                    'messages'       => array(
+                        'missingFields' => 'Enter your card number, expiration date, and security code.',
+                        'tokenFailed'   => 'Unable to securely tokenize your card. Please check your card details and try again.',
+                    ),
                 )
             );
         }
@@ -340,6 +399,62 @@ function payjunction_hp_init() {
             return ob_get_clean();
         }
 
+        public function payment_fields() {
+            if ( ! $this->is_tokenization_mode() ) {
+                parent::payment_fields();
+                return;
+            }
+
+            if ( $this->description ) {
+                echo wpautop( wp_kses_post( $this->description ) );
+            }
+
+            ?>
+            <fieldset id="payjunction-hp-tokenized-card-form" class="wc-credit-card-form wc-payment-form">
+                <p class="form-row form-row-wide">
+                    <label for="payjunction-hp-card-number">Card number <span class="required">*</span></label>
+                    <input id="payjunction-hp-card-number" class="input-text wc-credit-card-form-card-number" type="text" inputmode="numeric" autocomplete="cc-number" />
+                </p>
+                <p class="form-row form-row-first">
+                    <label for="payjunction-hp-card-expiry">Expiration (MM / YY) <span class="required">*</span></label>
+                    <input id="payjunction-hp-card-expiry" class="input-text wc-credit-card-form-card-expiry" type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" />
+                </p>
+                <p class="form-row form-row-last">
+                    <label for="payjunction-hp-card-cvv">Security code <span class="required">*</span></label>
+                    <input id="payjunction-hp-card-cvv" class="input-text wc-credit-card-form-card-cvc" type="text" inputmode="numeric" autocomplete="cc-csc" />
+                </p>
+                <input type="hidden" name="payjunction_hp_token_id" id="payjunction-hp-token-id" value="" />
+                <div class="clear"></div>
+            </fieldset>
+            <?php
+        }
+
+        public function validate_fields() {
+            if ( ! $this->is_tokenization_mode() ) {
+                return true;
+            }
+
+            $token_id = isset( $_POST['payjunction_hp_token_id'] ) ? sanitize_text_field( wp_unslash( $_POST['payjunction_hp_token_id'] ) ) : '';
+            if ( $token_id === '' ) {
+                wc_add_notice( 'Payment could not be tokenized. Please check your card details and try again.', 'error' );
+                return false;
+            }
+
+            return true;
+        }
+
+        public function is_available() {
+            if ( ! parent::is_available() ) {
+                return false;
+            }
+
+            if ( $this->is_tokenization_mode() && $this->get_publishable_key() === '' ) {
+                return false;
+            }
+
+            return true;
+        }
+
         public function addLinkToLog() {
             $label = __( 'Enable Logging', 'woothemes' );
             $description = __( 'Enable the logging of errors.', 'woothemes' );
@@ -385,6 +500,11 @@ function payjunction_hp_init() {
                 }
 
                 $this->set_transaction_mode_on_order( $order );
+
+                if ( $this->is_tokenization_mode() ) {
+                    return $this->process_tokenized_payment( $order );
+                }
+
                 $this->validate_shop_name();
                 $payment_link = $this->generate_hosted_payment_link( $order );
 
@@ -401,6 +521,47 @@ function payjunction_hp_init() {
                 wc_add_notice( $this->customerror, 'error' );
                 return array( 'result' => 'failure' );
             }
+        }
+
+        private function process_tokenized_payment( WC_Order $order ) {
+            $token_id = isset( $_POST['payjunction_hp_token_id'] ) ? sanitize_text_field( wp_unslash( $_POST['payjunction_hp_token_id'] ) ) : '';
+            if ( $token_id === '' ) {
+                throw new RuntimeException( 'Missing PayJunction tokenId for tokenized payment.' );
+            }
+
+            $this->validate_publishable_key();
+            $client = $this->get_rest_client_for_current_mode();
+            $result = $client->charge_tokenized_transaction( $this->get_tokenized_transaction_options( $order, $token_id ) );
+
+            if ( is_wp_error( $result ) ) {
+                throw new RuntimeException( $result->get_error_message() );
+            }
+
+            if ( empty( $result->transactionId ) ) {
+                throw new RuntimeException( 'PayJunction did not return a transaction ID.' );
+            }
+
+            if ( isset( $result->response->approved ) && ! $result->response->approved ) {
+                $message = isset( $result->response->message ) ? $result->response->message : 'Payment was not approved.';
+                throw new RuntimeException( $message );
+            }
+
+            if ( isset( $result->status ) && $result->status !== 'CAPTURE' ) {
+                $message = isset( $result->response->message ) ? $result->response->message : 'Payment was not captured.';
+                throw new RuntimeException( $message );
+            }
+
+            $order->payment_complete( (string) $result->transactionId );
+            $order->add_order_note( 'PayJunction tokenized payment captured. Transaction ID: ' . (string) $result->transactionId );
+
+            if ( function_exists( 'WC' ) && WC()->cart ) {
+                WC()->cart->empty_cart();
+            }
+
+            return array(
+                'result'   => 'success',
+                'redirect' => $order->get_checkout_order_received_url(),
+            );
         }
 
         public function process_refund( $order_id, $amount = null, $reason = '' ) {
@@ -495,6 +656,70 @@ function payjunction_hp_init() {
                 $mode = $this->testmode ? 'sandbox' : 'production';
                 PayJunction_Tools::log_debug( "Using PayJunction {$mode} Hosted Payments Shop Name: {$shop_name}" );
             }
+        }
+
+        private function is_tokenization_mode() {
+            return $this->payment_mode === 'tokenization';
+        }
+
+        private function get_publishable_key() {
+            return trim( $this->testmode ? $this->sb_publishable_key : $this->publishable_key );
+        }
+
+        private function validate_publishable_key() {
+            if ( $this->get_publishable_key() === '' ) {
+                $mode = $this->testmode ? 'sandbox' : 'production';
+                throw new RuntimeException( "PayJunction {$mode} publishable key is not configured." );
+            }
+        }
+
+        private function get_payjunction_sdk_url() {
+            return $this->testmode
+                ? 'https://www.payjunctionlabs.com/trinity/js/sdk.js'
+                : 'https://www.payjunction.com/trinity/js/sdk.js';
+        }
+
+        private function get_rest_client_for_current_mode() {
+            return $this->testmode
+                ? new PayJunction_REST( $this->sb_apilogin, $this->sb_apipassword, true, $this->debugging )
+                : new PayJunction_REST( $this->apilogin, $this->apipassword, false, $this->debugging );
+        }
+
+        private function get_tokenized_transaction_options( WC_Order $order, $token_id ) {
+            $order_id = $order->get_id();
+            $options = array(
+                'action'                    => 'CHARGE',
+                'status'                    => 'CAPTURE',
+                'tokenId'                   => $token_id,
+                'amountBase'                => number_format( (float) $order->get_total(), 2, '.', '' ),
+                'invoiceNumber'             => substr( 'WC-' . $order_id, 0, 32 ),
+                'metadata[externalId]'      => substr( (string) $order_id, 0, 36 ),
+                'metadata[externalData]'    => 'WOOCOMMERCE',
+                'note'                      => str_replace( '%oi', (string) $order_id, $this->pay_desc ),
+                'billingFirstName'          => $order->get_billing_first_name(),
+                'billingLastName'           => $order->get_billing_last_name(),
+                'billingPhone'              => $order->get_billing_phone(),
+                'billingAddress'            => trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() ),
+                'billingCity'               => $order->get_billing_city(),
+                'billingState'              => $order->get_billing_state(),
+                'billingZip'                => $order->get_billing_postcode(),
+                'billingCountry'            => $order->get_billing_country(),
+                'billingEmail'              => $order->get_billing_email(),
+                'shippingFirstName'         => $order->get_shipping_first_name(),
+                'shippingLastName'          => $order->get_shipping_last_name(),
+                'shippingAddress'           => trim( $order->get_shipping_address_1() . ' ' . $order->get_shipping_address_2() ),
+                'shippingCity'              => $order->get_shipping_city(),
+                'shippingState'             => $order->get_shipping_state(),
+                'shippingZip'               => $order->get_shipping_postcode(),
+                'shippingCountry'           => $order->get_shipping_country(),
+            );
+
+            return array_filter(
+                $options,
+                function ( $value ) {
+                    return $value !== '' && $value !== null;
+                }
+            );
         }
 
         private function get_relay_url(): array {

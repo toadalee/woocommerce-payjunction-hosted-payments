@@ -101,6 +101,26 @@ class PayJunction_REST
     }
 
     /**
+     * Charge a single-use token created by PayJunction's JavaScript SDK.
+     */
+    public function charge_tokenized_transaction( array $transaction_options )
+    {
+        try {
+            $url  = $this->get_api_url();
+            $args = $this->get_args_for_api_request();
+            $args['body'] = $transaction_options;
+
+            $response = $this->request_with_rate_limit( self::PJ_POST, $url, $args );
+            $this->throw_exception_on_error( $response );
+
+            return json_decode( wp_remote_retrieve_body( $response ) );
+        } catch ( Throwable $e ) {
+            PayJunction_Tools::log_error( 'Tokenized transaction failed: ' . $e->getMessage() );
+            return new WP_Error( 'error', 'Tokenized transaction failed: ' . $e->getMessage() );
+        }
+    }
+
+    /**
      * List existing publishable keys for JavaScript Tokenization.
      */
     public function list_publishable_keys()

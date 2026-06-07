@@ -13,7 +13,8 @@ final class WC_PayJunction_HP_Blocks_Support extends \Automattic\WooCommerce\Blo
     }
 
     public function is_active() {
-        return $this->get_setting( 'enabled', 'yes' ) === 'yes';
+        return $this->get_setting( 'enabled', 'yes' ) === 'yes'
+            && $this->get_setting( 'payment_mode', 'hosted' ) !== 'tokenization';
     }
 
     public function get_payment_method_script_handles() {
