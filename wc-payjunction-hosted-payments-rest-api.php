@@ -19,6 +19,7 @@ class PayJunction_REST
     const PJ_POST = 'POST';
 
     const CAPTURE_POSTURE = 'CAPTURE';
+    const PUBLISHABLE_KEYS_ENDPOINT = '/publishablekeys';
 
     /** @var string */
     private $apilogin;
@@ -96,6 +97,54 @@ class PayJunction_REST
         } catch ( Throwable $e ) {
             PayJunction_Tools::log_error( 'Refund failed: ' . $e->getMessage() );
             return new WP_Error( 'error', 'Refund failed: ' . $e->getMessage() );
+        }
+    }
+
+    /**
+     * List existing publishable keys for JavaScript Tokenization.
+     */
+    public function list_publishable_keys()
+    {
+        try {
+            $response = $this->request_with_rate_limit(
+                self::PJ_GET,
+                $this->get_api_endpoint_url( self::PUBLISHABLE_KEYS_ENDPOINT ),
+                $this->get_args_for_api_request()
+            );
+            $this->throw_exception_on_error( $response );
+
+            $body = json_decode( wp_remote_retrieve_body( $response ), true );
+            return is_array( $body ) && isset( $body['results'] ) && is_array( $body['results'] )
+                ? $body['results']
+                : array();
+        } catch ( Throwable $e ) {
+            PayJunction_Tools::log_error( 'Publishable key lookup failed: ' . $e->getMessage() );
+            return new WP_Error( 'error', 'Publishable key lookup failed: ' . $e->getMessage() );
+        }
+    }
+
+    /**
+     * Create a reusable publishable key for JavaScript Tokenization.
+     */
+    public function create_publishable_key()
+    {
+        try {
+            $response = $this->request_with_rate_limit(
+                self::PJ_POST,
+                $this->get_api_endpoint_url( self::PUBLISHABLE_KEYS_ENDPOINT ),
+                $this->get_args_for_api_request()
+            );
+            $this->throw_exception_on_error( $response );
+
+            $body = json_decode( wp_remote_retrieve_body( $response ), true );
+            if ( ! is_array( $body ) || empty( $body['keyValue'] ) ) {
+                return new WP_Error( 'error', 'PayJunction did not return a publishable key.' );
+            }
+
+            return $body;
+        } catch ( Throwable $e ) {
+            PayJunction_Tools::log_error( 'Publishable key creation failed: ' . $e->getMessage() );
+            return new WP_Error( 'error', 'Publishable key creation failed: ' . $e->getMessage() );
         }
     }
 
@@ -179,6 +228,11 @@ class PayJunction_REST
     private function get_api_url( $transaction_id = null ): string
     {
         return rtrim( $this->base_url, '/' ) . '/transactions' . ( $transaction_id ? "/{$transaction_id}/" : '' );
+    }
+
+    private function get_api_endpoint_url( $path )
+    {
+        return rtrim( $this->base_url, '/' ) . '/' . ltrim( $path, '/' );
     }
 
     /**

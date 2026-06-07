@@ -14,6 +14,14 @@ This version keeps compatibility with classic WooCommerce shortcode checkout and
 - Refund support through the PayJunction REST API.
 - WooCommerce logging support with redaction for potentially sensitive callback fields.
 
+## JavaScript Tokenization Beta Notes
+
+The `1.1.0-beta` branch adds admin-side PayJunction publishable key management for a future JavaScript Tokenization checkout mode.
+
+The beta settings can list existing PayJunction publishable keys, save a selected key, or create and save a new key for sandbox or production.
+
+Hosted Payments redirect remains the active checkout flow in this beta. Tokenized checkout processing should be added and tested in a later beta before merchants use JavaScript Tokenization for live orders.
+
 ## Installation
 
 1. Download or zip this folder.

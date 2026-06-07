@@ -2,7 +2,7 @@
 /*
 Plugin Name: PayJunction Hosted Payments Gateway Module for WooCommerce
 Description: Credit Card Processing Module for WooCommerce using the PayJunction Hosted Payments service
-Version: 1.0.18
+Version: 1.1.0-beta
 Plugin URI: https://support.payjunction.com/hc/en-us/articles/211732807-WooCommerce
 Author: Matthew E. Cooper
 Author URI: https://www.payjunction.com
@@ -29,6 +29,7 @@ function payjunction_hp_declare_woocommerce_features() {
  * (WP 6.7+ notice about _load_textdomain_just_in_time).
  */
 add_action( 'init', 'payjunction_hp_init', 10 );
+add_action( 'wp_ajax_payjunction_hp_publishable_keys', 'payjunction_hp_handle_publishable_keys_ajax' );
 
 function payjunction_hp_init() {
     if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
@@ -49,7 +50,7 @@ function payjunction_hp_init() {
         public $order_button_text = 'Make Payment';
 
         /** Plugin version */
-        const VERSION = '1.0.18';
+        const VERSION = '1.1.0-beta';
 
         /** Internal meta keys / constants */
         const PJ_TESTMODE_META_KEY = '_pj_hp_test_mode';
@@ -116,6 +117,7 @@ function payjunction_hp_init() {
             }
 
             add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
+            add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_scripts' ) );
         }
 
         /** Load settings safely (with defaults) */
@@ -235,7 +237,107 @@ function payjunction_hp_init() {
                     'type'        => 'checkbox',
                     'default'     => 'no',
                 ),
+                'tokenization_title' => array(
+                    'title'       => 'JavaScript Tokenization Beta',
+                    'type'        => 'title',
+                    'description' => 'Optional setup for a future on-site tokenized checkout mode. Hosted Payments redirect remains the active payment flow in this beta build.',
+                ),
+                'sb_publishable_key' => array(
+                    'title'       => 'SANDBOX Publishable Key',
+                    'type'        => 'payjunction_publishable_key',
+                    'environment' => 'sandbox',
+                    'description' => 'Used by PayJunction JavaScript Tokenization in sandbox mode.',
+                    'default'     => '',
+                ),
+                'publishable_key' => array(
+                    'title'       => 'Production Publishable Key',
+                    'type'        => 'payjunction_publishable_key',
+                    'environment' => 'production',
+                    'description' => 'Used by PayJunction JavaScript Tokenization in production mode.',
+                    'default'     => '',
+                ),
             );
+        }
+
+        public function enqueue_admin_scripts( $hook ) {
+            if ( $hook !== 'woocommerce_page_wc-settings' ) {
+                return;
+            }
+
+            $section = isset( $_GET['section'] ) ? sanitize_text_field( wp_unslash( $_GET['section'] ) ) : '';
+            if ( $section !== $this->id ) {
+                return;
+            }
+
+            $handle = 'wc-payjunction-hp-admin-publishable-keys';
+            wp_enqueue_script(
+                $handle,
+                plugins_url( 'assets/js/admin-publishable-keys.js', __FILE__ ),
+                array( 'jquery' ),
+                self::VERSION,
+                true
+            );
+
+            wp_localize_script(
+                $handle,
+                'PayJunctionHPAdmin',
+                array(
+                    'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+                    'nonce'   => wp_create_nonce( 'payjunction_hp_publishable_keys' ),
+                )
+            );
+        }
+
+        public function generate_payjunction_publishable_key_html( $key, $data ) {
+            $field_key   = $this->get_field_key( $key );
+            $defaults    = array(
+                'title'       => '',
+                'disabled'    => false,
+                'class'       => '',
+                'css'         => '',
+                'placeholder' => '',
+                'type'        => 'text',
+                'desc_tip'    => false,
+                'description' => '',
+                'environment' => 'sandbox',
+            );
+            $data        = wp_parse_args( $data, $defaults );
+            $environment = sanitize_key( $data['environment'] );
+            $description = $this->get_description_html( $data );
+            $value       = $this->get_option( $key );
+
+            ob_start();
+            ?>
+            <tr valign="top">
+                <th scope="row" class="titledesc">
+                    <label for="<?php echo esc_attr( $field_key ); ?>"><?php echo esc_html( $data['title'] ); ?> <?php echo wp_kses_post( $this->get_tooltip_html( $data ) ); ?></label>
+                </th>
+                <td class="forminp">
+                    <fieldset class="payjunction-hp-publishable-key" data-environment="<?php echo esc_attr( $environment ); ?>" data-field-id="<?php echo esc_attr( $field_key ); ?>">
+                        <input
+                            class="input-text regular-input"
+                            type="text"
+                            name="<?php echo esc_attr( $field_key ); ?>"
+                            id="<?php echo esc_attr( $field_key ); ?>"
+                            value="<?php echo esc_attr( $value ); ?>"
+                            placeholder="<?php echo esc_attr( $data['placeholder'] ); ?>"
+                            style="<?php echo esc_attr( $data['css'] ); ?>"
+                        />
+                        <p class="payjunction-hp-key-actions">
+                            <button type="button" class="button payjunction-hp-fetch-keys">Fetch Keys</button>
+                            <select class="payjunction-hp-key-select" aria-label="PayJunction publishable keys">
+                                <option value="">Select a key...</option>
+                            </select>
+                            <button type="button" class="button payjunction-hp-save-key">Use Selected Key</button>
+                            <button type="button" class="button payjunction-hp-create-key">Create New Key</button>
+                        </p>
+                        <p class="payjunction-hp-key-message"></p>
+                        <?php echo wp_kses_post( $description ); ?>
+                    </fieldset>
+                </td>
+            </tr>
+            <?php
+            return ob_get_clean();
         }
 
         public function addLinkToLog() {
@@ -482,4 +584,103 @@ function payjunction_hp_init() {
         $methods[] = 'WC_PayJunction_HP';
         return $methods;
     } );
+}
+
+function payjunction_hp_handle_publishable_keys_ajax() {
+    if ( ! current_user_can( 'manage_woocommerce' ) ) {
+        wp_send_json_error( array( 'message' => 'You do not have permission to manage PayJunction settings.' ), 403 );
+    }
+
+    check_ajax_referer( 'payjunction_hp_publishable_keys', 'nonce' );
+
+    $operation   = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
+    $environment = isset( $_POST['environment'] ) ? sanitize_key( wp_unslash( $_POST['environment'] ) ) : '';
+
+    if ( ! in_array( $environment, array( 'sandbox', 'production' ), true ) ) {
+        wp_send_json_error( array( 'message' => 'Invalid PayJunction environment.' ), 400 );
+    }
+
+    if ( $operation === 'save' ) {
+        $key_value = isset( $_POST['keyValue'] ) ? sanitize_text_field( wp_unslash( $_POST['keyValue'] ) ) : '';
+        if ( $key_value === '' ) {
+            wp_send_json_error( array( 'message' => 'No publishable key was selected.' ), 400 );
+        }
+
+        payjunction_hp_save_publishable_key( $environment, $key_value );
+        wp_send_json_success( array( 'message' => 'Publishable key saved.', 'keyValue' => $key_value ) );
+    }
+
+    $client = payjunction_hp_get_publishable_key_client( $environment );
+    if ( is_wp_error( $client ) ) {
+        wp_send_json_error( array( 'message' => $client->get_error_message() ), 400 );
+    }
+
+    if ( $operation === 'list' ) {
+        $keys = $client->list_publishable_keys();
+        if ( is_wp_error( $keys ) ) {
+            wp_send_json_error( array( 'message' => $keys->get_error_message() ), 400 );
+        }
+
+        wp_send_json_success( array( 'keys' => payjunction_hp_normalize_publishable_keys( $keys ) ) );
+    }
+
+    if ( $operation === 'create' ) {
+        $key = $client->create_publishable_key();
+        if ( is_wp_error( $key ) ) {
+            wp_send_json_error( array( 'message' => $key->get_error_message() ), 400 );
+        }
+
+        $key_value = sanitize_text_field( $key['keyValue'] );
+        payjunction_hp_save_publishable_key( $environment, $key_value );
+
+        wp_send_json_success(
+            array(
+                'message' => 'Publishable key created and saved.',
+                'key'     => array(
+                    'keyValue' => $key_value,
+                    'created'  => isset( $key['created'] ) ? sanitize_text_field( $key['created'] ) : '',
+                ),
+            )
+        );
+    }
+
+    wp_send_json_error( array( 'message' => 'Invalid publishable key operation.' ), 400 );
+}
+
+function payjunction_hp_get_publishable_key_client( $environment ) {
+    $settings = get_option( 'woocommerce_payjunction_hp_gateway_settings', array() );
+    $sandbox  = $environment === 'sandbox';
+    $login    = $sandbox ? ( $settings['sb_apilogin'] ?? '' ) : ( $settings['apilogin'] ?? '' );
+    $password = $sandbox ? ( $settings['sb_apipassword'] ?? '' ) : ( $settings['apipassword'] ?? '' );
+
+    if ( $login === '' || $password === '' ) {
+        $label = $sandbox ? 'sandbox' : 'production';
+        return new WP_Error( 'missing_credentials', "Missing PayJunction {$label} API login or password." );
+    }
+
+    return new PayJunction_REST( (string) $login, (string) $password, $sandbox, false );
+}
+
+function payjunction_hp_save_publishable_key( $environment, $key_value ) {
+    $settings = get_option( 'woocommerce_payjunction_hp_gateway_settings', array() );
+    $option_key = $environment === 'sandbox' ? 'sb_publishable_key' : 'publishable_key';
+    $settings[ $option_key ] = $key_value;
+    update_option( 'woocommerce_payjunction_hp_gateway_settings', $settings );
+}
+
+function payjunction_hp_normalize_publishable_keys( $keys ) {
+    $normalized = array();
+
+    foreach ( $keys as $key ) {
+        if ( empty( $key['keyValue'] ) ) {
+            continue;
+        }
+
+        $normalized[] = array(
+            'keyValue' => sanitize_text_field( $key['keyValue'] ),
+            'created'  => isset( $key['created'] ) ? sanitize_text_field( $key['created'] ) : '',
+        );
+    }
+
+    return $normalized;
 }
