@@ -135,10 +135,10 @@ function payjunction_hp_init() {
             $this->sb_shopname    = (string) $get( 'sb_shopname', $this->sb_shopname );
 
             // These are WC_Payment_Gateway properties (untyped), so they are safe to assign.
-            $this->title          = (string) $get( 'title', 'Credit/Debit - Secure Checkout' );
+            $this->title          = (string) $get( 'title', 'Credit/Debit Card' );
             $this->description    = (string) $get(
                 'description',
-                'Secure hosted checkout page provided by <a target="_blank" href="https://www.payjunction.com">PayJunction.</a> Once payment is complete, you will be redirected back to the store.'
+                'Pay securely by credit or debit card through PayJunction.'
             );
 
             $this->pay_desc       = (string) $get( 'pay_desc', $this->pay_desc );
@@ -220,17 +220,16 @@ function payjunction_hp_init() {
                     'default'     => 'Payment on WooCommerce order #%oi',
                 ),
                 'title' => array(
-                    'title'       => 'Payment Option Title',
-                    'description' => 'Sets the title of the payment option for the customer on the checkout screen',
+                    'title'       => 'Checkout Payment Title',
+                    'description' => 'Sets the title of the payment option for the customer on the checkout screen.',
                     'type'        => 'text',
-                    'default'     => 'Credit/Debit - Secure Checkout',
+                    'default'     => 'Credit/Debit Card',
                 ),
                 'description' => array(
-                    'title'       => 'Payment Option Description',
-                    'description' => 'Description of the payment method for the customer at checkout',
+                    'title'       => 'Checkout Payment Description',
+                    'description' => 'Description of the payment method for the customer at checkout.',
                     'type'        => 'textarea',
-                    'default'     => 'Secure hosted checkout page provided by <a target="_blank" href="https://www.payjunction.com">PayJunction.</a>'
-                        . ' Once payment is complete, you will be redirected back to the store.',
+                    'default'     => 'Pay securely by credit or debit card through PayJunction.',
                 ),
                 'customerror' => array(
                     'title'       => 'Custom Error Message',
