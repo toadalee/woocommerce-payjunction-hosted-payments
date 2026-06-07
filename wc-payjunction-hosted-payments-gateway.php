@@ -2,10 +2,11 @@
 /*
 Plugin Name: PayJunction Hosted Payments Gateway Module for WooCommerce
 Description: Credit Card Processing Module for WooCommerce using the PayJunction Hosted Payments service
-Version: 1.0.16
+Version: 1.0.18
 Plugin URI: https://support.payjunction.com/hc/en-us/articles/211732807-WooCommerce
 Author: Matthew E. Cooper
 Author URI: https://www.payjunction.com
+Requires Plugins: woocommerce
 */
 
 defined( 'ABSPATH' ) || exit;
@@ -14,6 +15,14 @@ require_once __DIR__ . '/wc-payjunction-hosted-payments-tools.php';
 require_once __DIR__ . '/wc-payjunction-hosted-payments-callback.php';
 require_once __DIR__ . '/wc-payjunction-hosted-payments-rest-api.php';
 require_once __DIR__ . '/wc-payjunction-hosted-payments-blocks.php';
+
+add_action( 'before_woocommerce_init', 'payjunction_hp_declare_woocommerce_features' );
+
+function payjunction_hp_declare_woocommerce_features() {
+    if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+    }
+}
 
 /**
  * Use init (not plugins_loaded) to avoid triggering translation loading too early
@@ -40,7 +49,7 @@ function payjunction_hp_init() {
         public $order_button_text = 'Make Payment';
 
         /** Plugin version */
-        const VERSION = '1.0.16';
+        const VERSION = '1.0.18';
 
         /** Internal meta keys / constants */
         const PJ_TESTMODE_META_KEY = '_pj_hp_test_mode';
