@@ -405,6 +405,12 @@ function payjunction_hp_init() {
                 return;
             }
 
+            if ( $this->get_publishable_key() === '' ) {
+                $mode = $this->testmode ? 'sandbox' : 'production';
+                echo '<p class="woocommerce-error">' . esc_html( "PayJunction {$mode} publishable key is not configured." ) . '</p>';
+                return;
+            }
+
             if ( $this->description ) {
                 echo wpautop( wp_kses_post( $this->description ) );
             }
@@ -434,6 +440,12 @@ function payjunction_hp_init() {
                 return true;
             }
 
+            if ( $this->get_publishable_key() === '' ) {
+                $mode = $this->testmode ? 'sandbox' : 'production';
+                wc_add_notice( "PayJunction {$mode} publishable key is not configured.", 'error' );
+                return false;
+            }
+
             $token_id = isset( $_POST['payjunction_hp_token_id'] ) ? sanitize_text_field( wp_unslash( $_POST['payjunction_hp_token_id'] ) ) : '';
             if ( $token_id === '' ) {
                 wc_add_notice( 'Payment could not be tokenized. Please check your card details and try again.', 'error' );
@@ -445,10 +457,6 @@ function payjunction_hp_init() {
 
         public function is_available() {
             if ( ! parent::is_available() ) {
-                return false;
-            }
-
-            if ( $this->is_tokenization_mode() && $this->get_publishable_key() === '' ) {
                 return false;
             }
 
